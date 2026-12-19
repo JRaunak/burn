@@ -190,6 +190,8 @@ Claude Code transcripts record tokens, not dollars, so Burn prices each assistan
 
 Prices come from `~/Library/Application Support/Burn/pricing.json`, in USD per million tokens with `input`, `output`, `cacheWrite` (5-minute cache writes), `cacheWrite1h` (1-hour cache writes), and `cacheRead` per model. Open it from Settings with "Open pricing.json". Burn re-reads it when its modification time changes, which it checks on each refresh (new usage, opening the popover, or every 5 minutes). Model keys are matched after stripping region prefixes, `anthropic.`, `[1m]`, date suffixes, and `-v1:0`, so `us.anthropic.claude-haiku-4-5-20251001-v1:0` matches `claude-haiku-4-5`.
 
+Fast mode requests have their own key: the model key plus `-fast`, such as `claude-opus-5-5-fast`. Burn files a request there when the transcript's `usage.speed` or the telemetry `api_request`'s `speed` is `fast`, and a model name that already ends in `-fast` is kept as it is. Fast mode shows as its own model in the popover and History. When Burn prices a fast mode request itself, it uses the `-fast` entry, never the standard rates.
+
 #### Shipped price updates
 
 On each launch Burn merges the `pricing.json` bundled in the app into yours. It keeps `pricing.bundled.json` next to your file, a copy of the bundle it last merged, and compares each entry against it:
@@ -205,7 +207,7 @@ On each launch Burn merges the `pricing.json` bundled in the app into yours. It 
 
 Deleting an entry doesn't bring it back, because a deletion is kept. To make an entry follow future updates again, copy it unchanged from `pricing.bundled.json` into `pricing.json`. To drop all your edits, quit Burn, delete `pricing.json`, and relaunch.
 
-The shipped prices are list prices from Anthropic's pricing page. For Opus 5.5, Opus 4.8, Sonnet 5 and Haiku 4.5, the input, output, 5-minute write, and read prices were also fitted from Claude Code's own cost-state records and match the page. The 1-hour write prices come from the page only.
+The shipped prices are list prices from Anthropic's pricing page. For Opus 5.5, Opus 4.8, Sonnet 5 and Haiku 4.5, the input, output, 5-minute write, and read prices were also fitted from Claude Code's own cost-state records and match the page. The 1-hour write prices come from the page only. Fast mode entries ship for Opus 5.5, Opus 5, and Fable 5.2.
 
 Haiku 5.5 costs more for prompts over 100,000 tokens. An `above` block in `pricing.json` gives those prices, and Burn applies them per request when input plus cache write plus cache read tokens exceed the block's `tokens`.
 
@@ -213,7 +215,7 @@ Transcripts split each message's cache writes into 5-minute and 1-hour, and Burn
 
 ### Unpriced models
 
-A model with no price (missing from `pricing.json`, or set to `null`) is never counted as $0. Unless telemetry reported a cost for the request, its tokens are reported as unpriced, the menu-bar total and session costs get a "+", and the popover names the models to add.
+A model with no price (missing from `pricing.json`, or set to `null`) is never counted as $0. That includes a fast mode key with no `-fast` entry, such as `claude-sonnet-5-5-fast`. Unless telemetry reported a cost for the request, its tokens are reported as unpriced, the menu-bar total and session costs get a "+", and the popover names the models to add.
 
 ### Regional pricing
 

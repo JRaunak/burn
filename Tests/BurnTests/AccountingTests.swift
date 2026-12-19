@@ -58,12 +58,14 @@ private func telemetry(_ rid: String?, ts: Double = t0 + 1.3, output: Int = 4, c
 }
 
 private func assistantLine(_ mid: String, rid: String?, ts: String = "2026-10-09T10:00:00.000Z", output: Int,
-                           input: Int = 2, cacheWrite: Int, split: (Int, Int)?, model: String = "claude-opus-5-5") throws -> String {
+                           input: Int = 2, cacheWrite: Int, split: (Int, Int)?, model: String = "claude-opus-5-5",
+                           speed: String? = nil) throws -> String {
     var usage: [String: Any] = ["input_tokens": input, "output_tokens": output,
                                 "cache_creation_input_tokens": cacheWrite, "cache_read_input_tokens": 0]
     if let (m5, h1) = split {
         usage["cache_creation"] = ["ephemeral_5m_input_tokens": m5, "ephemeral_1h_input_tokens": h1]
     }
+    usage["speed"] = speed
     var line: [String: Any] = ["type": "assistant", "timestamp": ts, "sessionId": "s1", "cwd": "/tmp/proj",
                                "message": ["id": mid, "model": model, "usage": usage]]
     line["requestId"] = rid
@@ -165,6 +167,36 @@ private func apiRequest(_ rid: String, cost: Double, micros: Int? = nil) -> [Str
         try f.store(transcript("m", rid: nil, output: c.output, premium: false, model: "claude-haiku-5-5",
                                input: c.input, cacheWrite: c.cacheWrite, cacheWrite1h: c.cacheWrite1h))
         #expect(abs(f.total - c.expected) < 1e-12)
+    }
+}
+
+@Suite struct FastMode {
+    // Opus 5.5 fast: 2 input at 8, 4 output at 40, 100 5-minute writes at 10, 200 1-hour writes at 16.
+    // Sonnet 5.5 has no fast entry, so it stays unpriced rather than taking the standard rate.
+    @Test(arguments: [("claude-opus-5-5", 0.004376), ("claude-sonnet-5-5", 0)])
+    func fastRowsUseTheFastKey(model: String, expected: Double) throws {
+        let f = try Fixture()
+        let file = f.dir.appendingPathComponent("s1.jsonl")
+        try ([try assistantLine("msg_a", rid: "req-a", output: 4, cacheWrite: 300, split: (100, 200), model: model, speed: "fast"),
+              // Foundry already names the model -fast.
+              try assistantLine("msg_b", rid: "req-b", output: 4, cacheWrite: 300, split: (100, 200),
+                                model: model + "-fast", speed: "fast")].joined(separator: "\n") + "\n")
+            .write(to: file, atomically: true, encoding: .utf8)
+        TranscriptSource(db: f.db).ingest(file)
+        #expect(try f.db.run("SELECT DISTINCT model FROM messages").map { $0.str(0) } == [model + "-fast"])
+        let s = Q.summary(f.db, Filter(from: Date(timeIntervalSince1970: 0), to: Date(timeIntervalSince1970: 4e9)))
+        #expect(abs(s.cost - 2 * expected) < 1e-12)
+        #expect(s.unpricedModels == (expected == 0 ? [model + "-fast"] : []))
+    }
+
+    @Test func telemetrySpeedPicksTheSameKey() throws {
+        let otel = OTelSource(db: try Fixture().db, endpoints: Endpoints())
+        let models = ["fast", "normal"].map { speed in
+            var a = apiRequest("r1", cost: 0.5)
+            a["speed"] = speed
+            return otel.row(["attributes": attributes(a)])?.model
+        }
+        #expect(models == ["claude-opus-5-5-fast", "claude-opus-5-5"])
     }
 }
 

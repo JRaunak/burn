@@ -156,12 +156,14 @@ final class TranscriptSource: UsageSource {
               let ts = (d["timestamp"] as? String).flatMap(parseISO) else { return nil }
 
         func n(_ k: String) -> Int { (u[k] as? NSNumber)?.intValue ?? 0 }
+        // Fast mode has its own prices; Foundry already names the model -fast.
+        let key = normalizeModel(model)
         return UsageRow(
             id: "cc:" + mid,
             source: id,
             session: d["sessionId"] as? String ?? d["session_id"] as? String ?? "",
             project: Self.project(cwd: d["cwd"] as? String ?? "", projectDir: projectDir),
-            model: normalizeModel(model),
+            model: u["speed"] as? String == "fast" && !key.hasSuffix("-fast") ? key + "-fast" : key,
             ts: ts,
             sidechain: subagentFile || (d["isSidechain"] as? Bool ?? false),
             agent: d["attributionAgent"] as? String ?? d["agentId"] as? String ?? "",

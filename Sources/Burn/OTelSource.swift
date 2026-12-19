@@ -143,9 +143,11 @@ final class OTelSource: UsageSource {
         let rid = a["request_id"] as? String
         let write1h = n("cache_creation_1h_tokens")
         let agent = a["query_source"] as? String ?? ""
+        // Same key as the transcript side, which the token-match fallback in DB.merge compares.
+        let key = normalizeModel(model)
         return UsageRow(
             id: "otel:" + (rid ?? "\(session):\(ts):\(n("output_tokens"))"), source: id, session: session,
-            model: normalizeModel(model), ts: ts,
+            model: a["speed"] as? String == "fast" && !key.hasSuffix("-fast") ? key + "-fast" : key, ts: ts,
             // agent:<type> calls are subagents; agent_summary calls summarise a running one's progress.
             sidechain: agent == "subagent" || agent == "agent_summary" || agent.hasPrefix("agent:"),
             agent: agent,
