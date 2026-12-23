@@ -28,6 +28,7 @@ struct Slice: Identifiable, Equatable {
     var id: String { name }
     let name: String
     let cost: Double
+    let unpriced: Bool
 }
 
 struct DayCost: Identifiable {
@@ -85,14 +86,17 @@ enum Q {
         return s
     }
 
-    /// Top rows plus an "Other" row, so the list adds up to the total.
+    /// Top rows plus an "Other" row, so the list adds up to the total. Rows that would read $0.00 are dropped
+    /// unless they carry unpriced tokens.
     static func breakdown(_ db: DB, _ f: Filter, by column: String, limit: Int = 6) -> [Slice] {
         let (w, a) = f.sql()
-        let rows = (try? db.run("SELECT \(column), COALESCE(SUM(\(cost)),0) AS c \(from) WHERE \(w) GROUP BY 1 ORDER BY c DESC", a)) ?? []
-        let slices = rows.map { Slice(name: $0.str(0), cost: $0.dbl(1)) }
-        guard slices.count > limit else { return slices }
-        let rest = slices[(limit - 1)...].reduce(0) { $0 + $1.cost }
-        return Array(slices.prefix(limit - 1)) + [Slice(name: "Other", cost: rest)]
+        let rows = (try? db.run("SELECT \(column), COALESCE(SUM(\(cost)),0) AS c, SUM(\(unpriced)) \(from) WHERE \(w) GROUP BY 1 ORDER BY c DESC", a)) ?? []
+        var slices = rows.map { Slice(name: $0.str(0), cost: $0.dbl(1), unpriced: $0.int(2) > 0) }
+        if slices.count > limit {
+            let rest = slices[(limit - 1)...]
+            slices = slices.prefix(limit - 1) + [Slice(name: "Other", cost: rest.reduce(0) { $0 + $1.cost }, unpriced: rest.contains { $0.unpriced })]
+        }
+        return slices.filter { $0.cost >= 0.005 || $0.unpriced }
     }
 
     private static let day = "strftime('%Y-%m-%d', m.ts, 'unixepoch', 'localtime')"

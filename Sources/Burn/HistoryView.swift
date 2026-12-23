@@ -168,7 +168,7 @@ struct DailyChart: View {
                 RuleMark(x: .value("Day", day, unit: .day))
                     .foregroundStyle(.secondary.opacity(0.3))
                     .annotation(position: .top, spacing: 0, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
-                        DayDetail(day: day, rows: c.rows.filter { $0.day == day }, total: total, unpriced: c.unpricedDays.contains(day))
+                        DayDetail(day: day, rows: c.rows.filter { $0.day == day && $0.cost >= 0.005 }, total: total, unpriced: c.unpricedDays.contains(day))
                     }
             }
         }

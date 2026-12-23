@@ -107,14 +107,14 @@ The flame next to the total is monochrome while nothing is being spent. It turns
 Click the total for:
 
 - today's and this month's totals
-- today's spend by project, by model, and main agent vs subagents, each up to six rows, with the smallest folded into "Other" so the list adds up to the total
+- today's spend by project, by model, and main agent vs subagents, each up to six rows, with the smallest folded into "Other" so the list adds up to the total. A row under half a cent, which would show as $0.00, is hidden but still counted in the total; an unpriced model's row always shows.
 - a warning naming any unpriced models, and any errors from pricing, transcripts, telemetry, or notifications
 - one line saying what the totals count (see [What it counts](#what-it-counts))
 - History, Settings, and Quit
 
 ### History
 
-Filters for date range, project, model, and agent (all, main agent, or subagents). "From" and "To" are buttons showing the date, such as 11 Oct 2026 in your region's format; click one for a calendar, which closes when you pick a day. The range starts at the first of this month and runs through today; if "To" is today, it keeps following today. Above the chart are the total, token count, active days, and unpriced tokens when there are any.
+Filters for date range, project, model, and agent (all, main agent, or subagents). "From" and "To" are buttons showing the date, such as 11 Oct 2026 in your region's format; click one for a calendar, which closes when you pick a day. The range starts at the first of this month and runs through today; if "To" is today, it keeps following today. Above the chart are the total, token count, active days, and unpriced tokens when there are any. Selecting a day in the chart shows its cost per model, leaving out priced models under half a cent; the day's total still includes them, and the filters still list every model and project.
 
 A session's project is the folder Claude Code was launched in, so a session that `cd`s into a subfolder stays under one name. Burn finds that folder by matching each message's `cwd`, or a parent of it, against the session's folder name under `~/.claude/projects`. If neither matches, it uses the part of that name after the last "-", so `-Users-me-Desktop-my-app` shows as `app`. Telemetry rows take their session's project. Rows whose transcript is no longer on disk keep the name they were stored with, which may be a subfolder's.
 

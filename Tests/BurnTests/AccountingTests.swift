@@ -373,6 +373,20 @@ private func apiRequest(_ rid: String, cost: Double, micros: Int? = nil) -> [Str
         #expect(abs(f.total - 0.55) < 1e-12)
     }
 
+    @Test func breakdownDropsDustButKeepsUnpriced() throws {
+        let f = try Fixture()
+        var big = telemetry("r1", cost: 0.5), dust = telemetry("r2", ts: t0 + 1e5, cost: 0.004)
+        var free = transcript("m", rid: nil, ts: t0 + 2e5, output: 7, model: "mystery")
+        (big.project, dust.project, free.project) = ("big", "dust", "free")
+        try f.store(big, dust, free)
+        let all = Filter(from: Date(timeIntervalSince1970: 0), to: Date(timeIntervalSince1970: 4e9))
+        #expect(Q.breakdown(f.db, all, by: "m.project").map(\.name) == ["big", "free"])
+        let merged = Q.breakdown(f.db, all, by: "m.project", limit: 2)
+        #expect(merged.map(\.name) == ["big", "Other"])
+        #expect(merged.last?.unpriced == true && abs(merged[1].cost - 0.0044) < 1e-12)
+        #expect(abs(f.total - 0.5544) < 1e-12)
+    }
+
     @Test func customClaudeCodePricingIsFinal() throws {
         let f = try Fixture(reportedIsFinal: true)
         try f.store(transcript("m", rid: "r1"), telemetry("r1", cost: 0.5), transcript("n", rid: nil, ts: t0 + 999))
